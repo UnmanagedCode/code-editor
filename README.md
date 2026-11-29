@@ -7,7 +7,7 @@ A code-conductor (cc) plugin to browse, view, edit and search the files of any c
 - Open it from cc's plugin nav, or from a project's or worktree's ⋮ menu ("Edit files").
 - File tree, Monaco editor with tabs, Ctrl/Cmd+S save, create/rename/delete, search across files, Ctrl/Cmd+P quick open. Details: [docs/features.md](docs/features.md).
 - Saves are conditional: a file a worker changed since you opened it is a conflict (view diff / overwrite / reload), never silently overwritten.
-- Session links: a `file:line` link in a session's reply opens the file at the highlighted range, in the right project or worktree; select code and **Comment** to send a comment with a link back to a live session. The plugin's conductor convention teaches the conductor to write these links: [docs/features.md → Session link convention](docs/features.md#session-link-convention).
+- Session links: a `file:line` link in a session's reply opens the file at the highlighted range, in the right project or worktree; select code (or nothing, for the whole file) and **Add to prompt** to put it as a context chip on cc's active session. The plugin's conductor convention teaches the conductor to write these links: [docs/features.md → Session link convention](docs/features.md#session-link-convention).
 
 ## Stack and layout
 

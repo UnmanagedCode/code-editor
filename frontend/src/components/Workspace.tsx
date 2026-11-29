@@ -2,13 +2,14 @@ import { FilesIcon, FileSearchIcon, RefreshCwIcon, SaveIcon, SearchIcon } from '
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { applyMonacoTheme } from '@/editor/monacoTheme';
 import { useEditorHost, type EditorHandle } from '@/editor/EditorHost';
-import { sendUnavailableReason } from '@/lib/ccBridge';
 import type { LineRange } from '@/lib/ccLink';
 import { endpoints, type Target } from '@/lib/endpoints';
 import { useGlobalShortcuts } from '@/lib/keys';
 import { useNarrow } from '@/lib/media';
 import { isUnder, join, leaf, parent } from '@/lib/paths';
 import { useTheme } from '@/lib/theme';
+import { useAddToPrompt, type StatusTone } from '@/state/addToPrompt';
+import { useChipTarget } from '@/state/chipTarget';
 import { useFileActions } from '@/state/files';
 import { isDirty, useTabs } from '@/state/tabs';
 import { useTree } from '@/state/tree';
@@ -17,7 +18,6 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CloseTabDialog } from './CloseTabDialog';
-import { CommentDialog, type CommentRequest } from './CommentDialog';
 import { ConflictBar } from './ConflictBar';
 import { DeleteDialog, type DeleteRequest } from './DeleteDialog';
 import { DiffPane } from './DiffPane';
@@ -40,7 +40,7 @@ const STATUS_MS = 4000;
 
 export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandled, onFileChange, ref }: {
   target: Target;
-  /** The root's absolute path on its System (null when cc reports none): comments link to files under it. */
+  /** The root's absolute path on its System (null when cc reports none): chips link to files under it. */
   rootPath: string | null;
   initialFile: string | null;
   reveal: RevealRequest | null;
@@ -67,8 +67,9 @@ export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandl
   const listGeneration = useRef(0);
   const editor = useRef<EditorHandle | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
-  const [commentRequest, setCommentRequest] = useState<CommentRequest | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ text: string; tone: StatusTone } | null>(null);
+  const onStatus = useCallback((text: string, tone: StatusTone) => setStatus({ text, tone }), []);
+  const { target: chipTarget, recheck } = useChipTarget();
 
   useEffect(() => applyMonacoTheme(host, theme === 'dark'), [host, theme]);
 
@@ -135,13 +136,7 @@ export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandl
   }, [openFile]);
 
   const onHandle = useCallback((h: EditorHandle | null, has: boolean) => { editor.current = h; setHasSelection(h !== null && has); }, []);
-  const commentBlocked = sendUnavailableReason() ?? (rootPath ? null : 'cc reports no path for this project, so a comment cannot link to the file');
-  const startComment = () => {
-    if (commentBlocked) { setStatus(commentBlocked); return; }
-    const selection = editor.current?.getSelection();
-    if (!active || !selection || !rootPath) return;
-    setCommentRequest({ root: target, rootPath, path: active.path, selection, dirty: isDirty(active), lang: host.languageFor(active.path) });
-  };
+  const addToPrompt = useAddToPrompt({ target: chipTarget, recheck, root: target, rootPath, active, hasSelection, editor, host, onStatus });
 
   const requestClose = (path: string) => {
     const t = tabs.find((x) => x.path === path);
@@ -214,10 +209,12 @@ export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandl
       {tabs.length > 0 && (
         <TabBar
           tabs={tabs} active={active?.path ?? null} onActivate={(p) => tabsApi.dispatch({ type: 'activate', path: p })} onClose={requestClose} onSave={saveActive}
-          comment={hasSelection && active && !active.diff ? { onComment: startComment, blocked: commentBlocked } : null}
+          addToPrompt={active ? { onAdd: () => void addToPrompt.add(), blocked: addToPrompt.blocked, title: addToPrompt.title, busy: addToPrompt.busy } : null}
         />
       )}
-      {status && <p role="status" className="border-b bg-card px-3 py-1.5 text-xs">{status}</p>}
+      {status && (status.tone === 'error'
+        ? <p role="alert" className="border-b bg-card px-3 py-1.5 text-xs text-destructive">{status.text}</p>
+        : <p role="status" className="border-b bg-card px-3 py-1.5 text-xs">{status.text}</p>)}
       {files.error && <div className="p-2"><RefusalAlert title="Something went wrong" error={files.error} /></div>}
       {active?.conflict && (
         <ConflictBar
@@ -232,7 +229,7 @@ export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandl
       <div className="min-h-0 flex-1">
         {active ? (
           active.diff ? <DiffPane key={`${active.path}:diff`} tab={active} narrow={narrow} onSave={saveActive} onQuickOpen={openQuick} />
-            : <EditorPane key={active.path} tab={active} narrow={narrow} onSave={saveActive} onQuickOpen={openQuick} onRevealed={() => tabsApi.dispatch({ type: 'revealed', id: active.id })} onComment={startComment} onHandle={onHandle} />
+            : <EditorPane key={active.path} tab={active} narrow={narrow} onSave={saveActive} onQuickOpen={openQuick} onRevealed={() => tabsApi.dispatch({ type: 'revealed', id: active.id })} onAddToPrompt={() => void addToPrompt.add()} onHandle={onHandle} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
             {narrow
@@ -292,7 +289,6 @@ export function Workspace({ target, rootPath, initialFile, reveal, onRevealHandl
       <QuickOpen open={quickOpen} list={fileList} loading={listLoading} error={listError} onClose={() => setQuickOpen(false)} onOpenFile={(p) => void openFile(p)} />
       <NameDialog request={nameRequest} onSubmit={submitName} onClose={() => setNameRequest(null)} />
       <DeleteDialog request={deleteRequest} onConfirm={confirmDelete} onClose={() => setDeleteRequest(null)} />
-      <CommentDialog request={commentRequest} onClose={() => setCommentRequest(null)} onSent={(label) => { setCommentRequest(null); setStatus(`Sent to ${label}`); }} />
       <CloseTabDialog path={closing} onSave={() => void closeSave()} onDiscard={() => { tabsApi.drop(closing!); setClosing(null); }} onCancel={() => setClosing(null)} />
     </div>
   );

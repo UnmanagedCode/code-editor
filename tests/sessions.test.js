@@ -7,7 +7,7 @@ const row = (over) => ({
   cwd: '/home/someone/app', firstPrompt: 'secret prompt', model: 'x', ...over,
 });
 
-test('api/sessions lists live sessions only, projected to the fields the comment picker needs', async (t) => {
+test('api/sessions lists live sessions only, projected to {sessionId, label}', async (t) => {
   const app = await startApp(t);
   app.fake.state.instances = [
     row({}),
@@ -19,8 +19,8 @@ test('api/sessions lists live sessions only, projected to the fields the comment
   const r = await app.get('/api/sessions');
   assert.equal(r.status, 200);
   assert.deepEqual(r.body, { sessions: [
-    { sessionId: 's1', project: 'app', worktree: null, label: 'Fix the parser', status: 'idle', lastActive: 2000 },
-    { sessionId: 's2', project: 'app', worktree: 'w1', label: 'Refactor', status: 'busy', lastActive: 1500 },
+    { sessionId: 's1', label: 'Fix the parser' },
+    { sessionId: 's2', label: 'Refactor' },
   ] });
 });
 

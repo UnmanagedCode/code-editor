@@ -15,8 +15,8 @@ export type RootProject = {
 };
 export type RootsResult = { projects: RootProject[] };
 
-/** A live cc session the comment dialog can send to; `label` is untrusted text. `lastActive` is epoch ms. */
-export type Session = { sessionId: string; project: string; worktree: string | null; label: string; status: string; lastActive: number };
+/** A live cc session; `label` is untrusted text. */
+export type Session = { sessionId: string; label: string };
 export type SessionsResult = { sessions: Session[] };
 
 export type EntryKind = 'file' | 'dir' | 'symlink' | 'other';

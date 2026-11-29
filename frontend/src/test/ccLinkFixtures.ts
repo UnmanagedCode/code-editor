@@ -20,6 +20,7 @@ const H = '#plugin/code-editor/';
 
 export const CC_LINK_FIXTURES: CcLinkFixture[] = [
   { name: 'a plain path', link: `${B}?ccPath=/srv/app/src/app.ts&ccLine=12`, hash: `${H}?ccPath=/srv/app/src/app.ts&ccLine=12`, path: '/srv/app/src/app.ts', line: 12, endLine: null },
+  { name: 'a path with no line (a whole-file link: opens the file, no reveal)', link: `${B}?ccPath=/srv/app/src/app.ts`, hash: `${H}?ccPath=/srv/app/src/app.ts`, path: '/srv/app/src/app.ts', line: null, endLine: null },
   { name: 'a range', link: `${B}?ccPath=/srv/app/src/app.ts&ccLine=12&ccEndLine=18`, hash: `${H}?ccPath=/srv/app/src/app.ts&ccLine=12&ccEndLine=18`, path: '/srv/app/src/app.ts', line: 12, endLine: 18 },
   { name: 'a space as %20', link: `${B}?ccPath=/srv/my%20app/a.ts&ccLine=1`, hash: `${H}?ccPath=/srv/my%20app/a.ts&ccLine=1`, path: '/srv/my app/a.ts', line: 1, endLine: null },
   { name: '# as %23', link: `${B}?ccPath=/srv/a%23b.ts&ccLine=3`, hash: `${H}?ccPath=/srv/a%23b.ts&ccLine=3`, path: '/srv/a#b.ts', line: 3, endLine: null },

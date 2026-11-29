@@ -4,23 +4,23 @@ import type { Tab } from '@/state/tabs';
 import { BinaryPlaceholder } from './BinaryPlaceholder';
 
 /** The Monaco editor of one tab (a binary tab shows a placeholder instead). Remounts per tab and when it turns read-only. */
-export function EditorPane({ tab, narrow, onSave, onQuickOpen, onRevealed, onComment, onHandle }: {
+export function EditorPane({ tab, narrow, onSave, onQuickOpen, onRevealed, onAddToPrompt, onHandle }: {
   tab: Tab; narrow: boolean; onSave: () => void; onQuickOpen: () => void; onRevealed: () => void;
-  onComment: () => void;
+  onAddToPrompt: () => void;
   /** The mounted editor (null when it goes away), and whether its selection is non-empty. */
   onHandle: (handle: EditorHandle | null, hasSelection: boolean) => void;
 }) {
   const host = useEditorHost();
   const el = useRef<HTMLDivElement>(null);
   const handle = useRef<EditorHandle | null>(null);
-  const cb = useRef({ onSave, onQuickOpen, onRevealed, onComment, onHandle });
-  cb.current = { onSave, onQuickOpen, onRevealed, onComment, onHandle };
+  const cb = useRef({ onSave, onQuickOpen, onRevealed, onAddToPrompt, onHandle });
+  cb.current = { onSave, onQuickOpen, onRevealed, onAddToPrompt, onHandle };
 
   useEffect(() => {
     if (!tab.model || !el.current) return;
     const h = host.mount(el.current, tab.model, {
       readOnly: tab.readOnly, narrow,
-      onSave: () => cb.current.onSave(), onQuickOpen: () => cb.current.onQuickOpen(), onComment: () => cb.current.onComment(),
+      onSave: () => cb.current.onSave(), onQuickOpen: () => cb.current.onQuickOpen(), onAddToPrompt: () => cb.current.onAddToPrompt(),
       onSelectionChange: (has) => cb.current.onHandle(h, has),
     });
     handle.current = h;

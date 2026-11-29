@@ -1,5 +1,5 @@
 // `CC_CHECKOUT=<code-conductor checkout> npm run test:cc`: runs the gated `*.cc.test.ts` files against cc's real code from
-// that checkout (its link parser, skill-part splitter and manifest validator). Kept out of `npm test` and `tsc -p frontend`.
+// that checkout (its link parser, skill-part splitter, manifest validator, and context-chip validator and block parser). Kept out of `npm test` and `tsc -p frontend`.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
@@ -16,6 +16,8 @@ export default defineConfig({
       'cc-route': path.join(checkout, 'web/src/state/route.ts'),
       'cc-skill-part': path.join(checkout, 'shared/skillPart.ts'),
       'cc-manifest': path.join(checkout, 'src/plugins/manifest.ts'),
+      'cc-context-chip': path.join(checkout, 'src/contextChip.ts'),
+      'cc-chip-block': path.join(checkout, 'shared/contextChip.ts'),
       // cc's own aliases, so its web modules resolve as in its build.
       '@shared': path.join(checkout, 'shared'),
       '@': path.join(checkout, 'web/src'),

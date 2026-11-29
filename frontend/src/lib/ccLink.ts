@@ -16,7 +16,8 @@ export function encodeCcPath(path: string): string {
   return out;
 }
 
-/** The deep link that opens `abs` (an absolute path on the project's System) at `range` in Code Editor. */
-export function ccLink(abs: string, range: LineRange): string {
-  return `${CC_LINK_BASE}?ccPath=${encodeCcPath(abs)}&ccLine=${range.start}${range.end !== null ? `&ccEndLine=${range.end}` : ''}`;
+/** The deep link that opens `abs` (an absolute path on the project's System) at `range` in Code Editor; a null `range` opens the file with no reveal. */
+export function ccLink(abs: string, range: LineRange | null): string {
+  const lines = range ? `&ccLine=${range.start}${range.end !== null ? `&ccEndLine=${range.end}` : ''}` : '';
+  return `${CC_LINK_BASE}?ccPath=${encodeCcPath(abs)}${lines}`;
 }

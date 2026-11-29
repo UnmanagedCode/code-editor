@@ -24,7 +24,7 @@ describe('deep link decoding', () => {
   }
 
   for (const f of CC_LINK_FIXTURES.filter((x) => !x.failure)) {
-    // Invariant: the editor's own encoder (used in comment prompts) round-trips every path the table covers.
+    // Invariant: the editor's own encoder (used in context chips) round-trips every path the table covers.
     it(`${f.name}: encodeCcPath → ccLink → frame round-trips the path`, () => {
       const link = ccLink(f.path!, { start: 3, end: 5 });
       expect(readFromHash(fragmentOf(link))).toEqual({ path: f.path, line: 3, endLine: 5 });
@@ -36,5 +36,14 @@ describe('deep link decoding', () => {
     expect(encodeCcPath('/srv/app_1/src-x/a.ts')).toBe('/srv/app_1/src-x/a.ts');
     expect(encodeCcPath("/a b#c+d%e&f=g(h)i?j'k*l!m~n")).toBe('/a%20b%23c%2Bd%25e%26f%3Dg%28h%29i%3Fj%27k%2Al%21m%7En');
     expect(encodeCcPath('/café')).toBe('/caf%C3%A9');
+  });
+});
+
+describe('whole-file links', () => {
+  // Invariant: a link with no range round-trips to the path with no line (the editor opens the file with no reveal).
+  it('ccLink with a null range carries no ccLine', () => {
+    const link = ccLink('/srv/my app/a.ts', null);
+    expect(link).not.toContain('ccLine');
+    expect(readFromHash(fragmentOf(link))).toEqual({ path: '/srv/my app/a.ts', line: null, endLine: null });
   });
 });

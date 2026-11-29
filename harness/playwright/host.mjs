@@ -10,8 +10,9 @@ const BRIDGE = path.join(checkout, 'web/src/features/views/pluginBridge.js');
 const TOKENS = path.join(checkout, 'web/src/themeTokens.css');
 
 // Like cc, the host remembers the route the plugin reports and reopens the frame there after a reload. It also plays cc's
-// session-awareness side: it announces SESSION as the active session once the bridge is ready, and answers every sendPrompt
-// with ok, recording it in window.__prompts.
+// session-awareness side: it announces SESSION as the active session once the bridge is ready (window.__announce(session)
+// announces another, or null), and answers every setChip with window.__chipResult (default ok), recording each chip in
+// window.__chips.
 export const SESSION = { sessionId: 's-wt1', project: 'app', worktree: 'wt1' };
 const PAGE = (src, explicit) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>cc host</title>
 <link rel="stylesheet" href="/pluginTheme.css"><style>html,body{margin:0;height:100%;background:var(--background)}iframe{border:0;width:100%;height:100%}</style></head>
@@ -20,13 +21,14 @@ const PAGE = (src, explicit) => `<!doctype html><html lang="en"><head><meta char
   var src = ${JSON.stringify(src)};
   var saved = sessionStorage.getItem('plugin-route');
   document.getElementById('plugin').src = saved && !${explicit} ? '/plugins/code-editor' + saved : src;
-  window.__prompts = [];
+  window.__chips = [];
+  window.__announce = function (session) { document.getElementById('plugin').contentWindow.postMessage({ cc: 1, type: 'session', session: session }, location.origin); };
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || e.data.cc !== 1) return;
     var reply = function (m) { e.source.postMessage(Object.assign({ cc: 1 }, m), location.origin); };
     if (e.data.type === 'route') sessionStorage.setItem('plugin-route', e.data.path);
     if (e.data.type === 'ready') reply({ type: 'session', session: ${JSON.stringify(SESSION)} });
-    if (e.data.type === 'sendPrompt') { window.__prompts.push({ sessionId: e.data.sessionId, text: e.data.text }); reply({ type: 'result', id: e.data.id, ok: true }); }
+    if (e.data.type === 'setChip') { window.__chips.push({ sessionId: e.data.sessionId, title: e.data.title, data: e.data.data }); reply(Object.assign({ type: 'result', id: e.data.id }, window.__chipResult || { ok: true })); }
   });
 </script></body></html>`;
 
