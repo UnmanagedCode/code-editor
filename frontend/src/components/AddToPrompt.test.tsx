@@ -144,6 +144,18 @@ describe('Add to prompt', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  // Invariant: a superseded lookup that ignores its abort signal and resolves late never replaces the newer answer.
+  it('a late answer from a superseded lookup is ignored', async () => {
+    installBridge();
+    let late: (r: ReturnType<typeof live>) => void = () => {};
+    await mount('src/a.ts', (s) => s.mockImplementationOnce(() => new Promise((r) => { late = r; })).mockResolvedValue(live(['other', 'X'])));
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(button().title).toMatch(/not running/));
+    await act(async () => late(live(['s1', 'Worker'])));
+    expect(button().disabled).toBe(true);
+    expect(button().title).toMatch(/not running/);
+  });
+
   // Invariant: each cc refusal code shows a distinct alert, an unknown code's message names it, and no "Added" status appears.
   it('each refusal shows an alert', async () => {
     const bridge = installBridge();

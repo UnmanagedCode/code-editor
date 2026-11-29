@@ -45,7 +45,7 @@ Run as `sh -c <script> code-editor <op> <args…>`, cwd = the project's tree, `L
 
 ## Deep links
 ```
-http://cc.internal/#plugin/code-editor/?ccPath=<absolute path>&ccLine=<n>[&ccEndLine=<m>]
+http://cc.internal/#plugin/code-editor/?ccPath=<absolute path>[&ccLine=<n>[&ccEndLine=<m>]]
 ```
 cc's stable plugin deep-link form; cc frames `/plugins/code-editor/` + the part after `#plugin/code-editor/`, so the query becomes the page's `location.search`.
 
@@ -103,7 +103,7 @@ The table rows are pinned in `frontend/src/test/ccLinkFixtures.ts`, decoded by `
 ## cc surfaces consumed
 - `POST /api/exec` (form A: `project`, `worktree?`, `argv`, `env`, `stdinB64`, `encoding: base64`, `timeoutMs`, `maxOutputBytes`). cc refusals map in `src/cc/exec.js`.
 - `GET /api/projects` (`name`, `path`, `worktrees[].worktreeName`/`worktreePath`/`branch`, placement fields).
-- `GET /api/instances` (`sessionId`, `status`, `displayLabel`).
+- `GET /api/instances` (`sessionId`, `project`, `status`, `displayLabel`).
 - Bridge (`window.ccBridge`, optional, `frontend/src/lib/ccBridge.ts`): `session` (the tie rule and the chip target; it carries no liveness or label), `onSession` (session changes), and `setChip` (a deadline of `SET_CHIP_TIMEOUT_MS` turns a missing reply into `TIMEOUT`). cc's `navigate` arrives as `popstate`.
 - The `cc.internal` deep-link form above.
 - Manifest `conventions`: one `scope: "conductor"` entry (`code-links`, fragment `conventions/code-links.md` with a `<!-- cc:skill … -->` skill part), delivered by cc as conductor convention `code-editor/code-links` and skill `cc-conductor-code-editor:code-links`.

@@ -43,6 +43,7 @@ export function useChipTarget(): { target: ChipTarget; recheck: () => void } {
     const controller = new AbortController();
     endpoints.sessions(controller.signal).then(
       (r) => {
+        if (controller.signal.aborted) return;
         const found = r.sessions.find((s) => s.sessionId === sessionId);
         setAnswer(found ? { sessionId, kind: 'live', label: found.label } : { sessionId, kind: 'not-live' });
       },
