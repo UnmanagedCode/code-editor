@@ -35,8 +35,8 @@ export type DiffOptions = { narrow: boolean; path: string; /** Ctrl/Cmd+S in the
 
 export type MountOptions = {
   readOnly: boolean; narrow: boolean; onSave: () => void; onQuickOpen: () => void;
-  /** The editor's "Comment on selection…" action (context menu and its keybinding). */
-  onComment: () => void;
+  /** The editor's "Add to prompt" action (context menu and its keybinding). */
+  onAddToPrompt: () => void;
   /** Whether the selection is non-empty, on every change. */
   onSelectionChange: (hasSelection: boolean) => void;
 };

@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button';
 import { leaf } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 
-export function TabBar({ tabs, active, onActivate, onClose, onSave, comment }: {
+export function TabBar({ tabs, active, onActivate, onClose, onSave, addToPrompt }: {
   tabs: Tab[]; active: string | null; onActivate: (path: string) => void; onClose: (path: string) => void; onSave: () => void;
-  /** The "Comment on selection" button, shown while the active editor has a non-empty selection; `blocked` disables it with that reason. */
-  comment: { onComment: () => void; blocked: string | null } | null;
+  /** The "Add to prompt" button; `blocked` (the reason) or `busy` disables it, and `title` is what it says on hover. */
+  addToPrompt: { onAdd: () => void; blocked: string | null; title: string; busy: boolean } | null;
 }) {
   const current = tabs.find((t) => t.path === active);
   return (
@@ -29,9 +29,9 @@ export function TabBar({ tabs, active, onActivate, onClose, onSave, comment }: {
           );
         })}
       </div>
-      {comment && (
-        <Button type="button" variant="ghost" size="sm" className="m-1 mr-0 shrink-0" disabled={comment.blocked !== null} title={comment.blocked ?? 'Comment on selection (Ctrl/Cmd+K Ctrl/Cmd+M)'} onClick={comment.onComment} aria-label="Comment on selection">
-          <MessageSquarePlusIcon /> <span className="hidden sm:inline">Comment</span>
+      {addToPrompt && (
+        <Button type="button" variant="ghost" size="sm" className="m-1 mr-0 shrink-0" disabled={addToPrompt.blocked !== null || addToPrompt.busy} title={addToPrompt.title} onClick={addToPrompt.onAdd} aria-label="Add to prompt">
+          <MessageSquarePlusIcon /> <span className="hidden sm:inline">Add to prompt</span>
         </Button>
       )}
       <Button type="button" variant="ghost" size="sm" className="m-1 shrink-0" disabled={!current || !isDirty(current)} onClick={onSave} aria-label="Save">

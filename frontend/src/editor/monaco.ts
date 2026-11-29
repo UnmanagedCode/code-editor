@@ -56,11 +56,11 @@ export const monacoHost: EditorHost = {
       shortcut(editor, 'code-editor.save', 'Save', monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, options.onSave),
       shortcut(editor, 'code-editor.quickOpen', 'Quick open', monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, options.onQuickOpen),
       editor.addAction({
-        id: 'code-editor.comment', label: 'Comment on selection…',
+        id: 'code-editor.addToPrompt', label: 'Add to prompt',
         // Ctrl/Cmd+K Ctrl/Cmd+M: Monaco binds no Ctrl+K chord to M.
         keybindings: [monaco.KeyMod.chord(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyM)],
         contextMenuGroupId: 'navigation', contextMenuOrder: 100,
-        run: () => options.onComment(),
+        run: () => options.onAddToPrompt(),
       }),
     ];
     const highlight = editor.createDecorationsCollection();

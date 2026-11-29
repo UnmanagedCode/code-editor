@@ -19,7 +19,7 @@ default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsa
 |---|---|---|
 | `GET api/health` | — | `{ok}` |
 | `GET api/roots` | — | `{projects: [{name, workspace (string or null), system, remoteId, unreachable, degraded, path, worktrees: [{name, branch, path}]}]}`; `path` = the root's absolute path on its System (cc's `path` / `worktreePath`), null when cc reports none |
-| `GET api/sessions` | — | `{sessions: [{sessionId, project, worktree (name or null), label, status, lastActive}]}`: cc's live sessions (status not `exited`/`crashed`, non-null `sessionId`); `label` = cc's `displayLabel`, `lastActive` = `lastResponseAt ?? createdAt` (epoch ms); no other field passes through |
+| `GET api/sessions` | — | `{sessions: [{sessionId, label}]}`: cc's live sessions (status not `exited`/`crashed`, non-null `sessionId`); `label` = cc's `displayLabel`; no other field passes through |
 | `GET api/list` | `path` ('' = root) | `{path, entries: [{name, kind: file\|dir\|symlink\|other, target?: file\|dir\|other\|outside\|git\|broken, ignored, unsupported?}], truncated}` dirs first |
 | `GET api/file` | `path` | `{path, size, kind: text\|binary, content?, hash?, truncated, readOnly, limitBytes}`; `hash` = sha256 of the bytes read (absent when truncated) |
 | `PUT api/file` | `{path, content, expectedHash: string\|null}` (null = must not exist) | `{hash, size}`; stale → 409 `SAVE_CONFLICT {currentHash: string\|null}` |
@@ -45,14 +45,14 @@ Run as `sh -c <script> code-editor <op> <args…>`, cwd = the project's tree, `L
 
 ## Deep links
 ```
-http://cc.internal/#plugin/code-editor/?ccPath=<absolute path>&ccLine=<n>[&ccEndLine=<m>]
+http://cc.internal/#plugin/code-editor/?ccPath=<absolute path>[&ccLine=<n>[&ccEndLine=<m>]]
 ```
 cc's stable plugin deep-link form; cc frames `/plugins/code-editor/` + the part after `#plugin/code-editor/`, so the query becomes the page's `location.search`.
 
 | Key | Rule |
 |---|---|
 | `ccPath` | Absolute POSIX path on the project's System: `/`-led, no NUL, no empty (so no trailing `/`), `.` or `..` segment. Otherwise the request is invalid → `No project contains <path>` notice. |
-| `ccLine` | Digits only, `1 ≤ n ≤ MAX_LINK_LINE` (`frontend/src/lib/limits.ts`). Invalid or missing → open the file, no reveal. |
+| `ccLine` | Digits only, `1 ≤ n ≤ MAX_LINK_LINE` (`frontend/src/lib/limits.ts`). Invalid or missing → open the file, no reveal (a whole-file link omits it). |
 | `ccEndLine` | Digits only, clamped to `MAX_LINK_LINE`; used only when greater than `ccLine`, else a single line. |
 
 **Encoding:** percent-encode every path character outside `A–Z a–z 0–9 / . _ -` (`encodeCcPath`, `frontend/src/lib/ccLink.ts`):
@@ -71,31 +71,39 @@ The table rows are pinned in `frontend/src/test/ccLinkFixtures.ts`, decoded by `
 
 **Resolution** (`placeForPath`, `frontend/src/lib/placeFor.ts`): candidates are every project and worktree `path` from `api/roots` (one trailing `/` stripped) that is a prefix of `ccPath` at a `/` boundary; the longest wins; equal-length ties go to the place equal to `ccBridge.session`'s `(project, worktree)`, else no match. The remainder must pass `relPathError` (`frontend/src/lib/paths.ts`, the backend's relative-path rules). No match → notice, the open root is left alone.
 
-## Comment prompt
-`ccBridge.sendPrompt(sessionId, text)` with `text` built by `buildCommentPrompt` (`frontend/src/lib/commentPrompt.ts`):
+## Context chip
+`ccBridge.setChip(sessionId, {title, data})`, built by `buildChip` (`frontend/src/lib/chipContext.ts`) for cc's active session. cc's caps are `CHIP_TITLE_MAX` and `CHIP_DATA_MAX` in its `src/contextChip.ts` (`CC_CHIP_TITLE_MAX` mirrors the first, pinned by `chipContext.cc.test.ts`).
+
+**Title** (`chipTitle`): the file's name, then `:{start}[-{end}]` for a selection. Control characters in the name are percent-encoded (`%XX`, uppercase); a name blank after trim has its whitespace percent-encoded too. A title over `CC_CHIP_TITLE_MAX` is cut in the name (whole code points) and the name ends in `…`; the line suffix is always kept.
+
+**Data, selection:**
 
 ````
-Comment on [{label}]({link}) (project {project}[, worktree {worktree}]){dirtyNote}
+[{label}]({link}) (project {project}[, worktree {worktree}]){dirtyNote}
 
-{comment}
-
-Selected text:
 {fence}{lang}
 {selection}
 {fence}
 [{truncation marker}]
 ````
 
-- `link`: the deep link above for the selection's absolute path (root `path` + `/` + file) and lines.
-- `label`: `{abs}:{start}[-{end}]`, ASCII punctuation other than `/ . - :` backslash-escaped, control characters percent-encoded.
-- `dirtyNote` (only when the tab is dirty): ` — the editor buffer has unsaved changes; line numbers refer to the buffer, not the file on disk`.
-- `comment`: trimmed. `fence`: one backtick longer than the longest backtick run in the selection, at least three. `lang`: the editor's language id for the file.
-- A selection over `MAX_COMMENT_SELECTION_CHARS` is cut at a line boundary and followed by `[selection truncated: showing lines {start}–{k} of {start}–{end}]`.
+**Data, whole file:**
+
+````
+[{label}]({link}) (project {project}[, worktree {worktree}]){fileDirtyNote}
+````
+
+- `link`: the deep link above for the file's absolute path (root `path` + `/` + file) and, for a selection, its lines; a whole-file link has no `ccLine`.
+- `label`: `{abs}:{start}[-{end}]` (a whole file: `{abs}`), ASCII punctuation other than `/ . - :` backslash-escaped, control characters percent-encoded.
+- `dirtyNote` (only when the tab is dirty): ` — the editor buffer has unsaved changes; line numbers refer to the buffer, not the file on disk`. `fileDirtyNote`: ` — the editor buffer has unsaved changes not yet on disk`.
+- `fence`: one backtick longer than the longest backtick run in the selection, at least three; cc's own block fence is longer than any run in `data`, so it nests safely. `lang`: the editor's language id for the file.
+- A selection over `MAX_CHIP_SELECTION_CHARS` is cut at a line boundary and followed by `[selection truncated: showing lines {start}–{k} of {start}–{end}]`. The data then stays far under `CHIP_DATA_MAX`.
+- Result codes cc answers: `INVALID_ARGUMENT`, `SESSION_NOT_LIVE`, `VIEW_ONLY`, `REQUEST_FAILED`, `HOST_ERROR`; the page adds `TIMEOUT` (see below) and `NO_BRIDGE`.
 
 ## cc surfaces consumed
 - `POST /api/exec` (form A: `project`, `worktree?`, `argv`, `env`, `stdinB64`, `encoding: base64`, `timeoutMs`, `maxOutputBytes`). cc refusals map in `src/cc/exec.js`.
 - `GET /api/projects` (`name`, `path`, `worktrees[].worktreeName`/`worktreePath`/`branch`, placement fields).
-- `GET /api/instances` (`sessionId`, `project`, `worktree.worktreeName`, `status`, `displayLabel`, `lastResponseAt`, `createdAt`).
-- Bridge (`window.ccBridge`, optional, `frontend/src/lib/ccBridge.ts`): `session` (for the tie rule and the default session) and `sendPrompt` (a deadline of `SEND_PROMPT_TIMEOUT_MS` turns a missing reply into `TIMEOUT`). cc's `navigate` arrives as `popstate`.
+- `GET /api/instances` (`sessionId`, `project`, `status`, `displayLabel`).
+- Bridge (`window.ccBridge`, optional, `frontend/src/lib/ccBridge.ts`): `session` (the tie rule and the chip target; it carries no liveness or label), `onSession` (session changes), and `setChip` (a deadline of `SET_CHIP_TIMEOUT_MS` turns a missing reply into `TIMEOUT`). cc's `navigate` arrives as `popstate`.
 - The `cc.internal` deep-link form above.
 - Manifest `conventions`: one `scope: "conductor"` entry (`code-links`, fragment `conventions/code-links.md` with a `<!-- cc:skill … -->` skill part), delivered by cc as conductor convention `code-editor/code-links` and skill `cc-conductor-code-editor:code-links`.

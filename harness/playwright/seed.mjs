@@ -52,7 +52,7 @@ export async function seed() {
     });
     cleanups.push(() => fake.close());
     fake.systemDown('down');
-    // Live sessions for the comment picker (GET /api/instances), and one that ended.
+    // Live sessions for the active-session lookup (GET /api/instances), and one that ended.
     const instance = (sessionId, project, worktree, displayLabel, lastResponseAt, status = 'idle') => ({ sessionId, project, worktree: worktree ? { worktreeName: worktree } : null, status, displayLabel, lastResponseAt, createdAt: 1 });
     fake.state.instances = [
       instance('s-wt1', 'app', 'wt1', 'Worktree worker', 3000),

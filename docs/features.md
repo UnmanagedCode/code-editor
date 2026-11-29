@@ -23,18 +23,18 @@ A link of the form in [protocol → Deep links](protocol.md#deep-links) in a ses
 - **No root contains the path** (or the path is not a clean absolute path): a text notice `No project contains <path>`; the open root is left alone. A file that does not exist shows the not-found refusal.
 - **Standalone** (outside cc), a pasted `…/?ccPath=…&ccLine=…` URL opens and highlights the same way.
 
-## Comment on selection
+## Add to prompt (context chip)
 
-Select text in the editor and send a comment about it to a live cc session. The prompt cites the selection as a deep link, so the reference is clickable in the session's transcript.
+Put the selection, or the whole file, on cc's active session as a context chip. The human then types their comment in cc's composer, and the composer's Send carries the chip. A new chip replaces the session's old one without asking.
 
-- **Entry points:** "Comment on selection…" in the editor's context menu (keybinding Ctrl/Cmd+K Ctrl/Cmd+M), and a **Comment** button in the tab bar while the active tab has a non-empty selection (the touch path).
-- **Dialog:** the reference (`<absolute path>:<start>[-<end>]`), a comment box (capped at `MAX_COMMENT_CHARS`, `frontend/src/lib/limits.ts`), a **Send to** picker of every live session (`label · project[ / worktree]`), Send / Cancel. Send needs a session and a non-blank comment.
-- **Default session:** cc's active session when it works in the open root; else the most recently active live session in the open root; else none.
-- **Sent:** the dialog closes and the tab bar shows `Sent to <session>` for a few seconds.
-- **Refused:** the dialog and the comment stay, with a message per cc result code (`SESSION_NOT_READY`, `SESSION_NOT_LIVE`, `SESSION_UNKNOWN`, `VIEW_ONLY`, `SEND_FAILED`), or a timeout notice when cc does not answer within `SEND_PROMPT_TIMEOUT_MS` (the comment may then have been sent).
-- **Unsaved buffer:** the prompt notes that its line numbers refer to the buffer, not the file on disk.
+- **Entry points, all labelled "Add to prompt":** the editor's context-menu action (keybinding Ctrl/Cmd+K Ctrl/Cmd+M), and a tab-bar button (icon only below the `sm` breakpoint) shown whenever a tab is active, of any kind, with or without a selection.
+- **Selection vs whole file:** with a selection the chip is the selected lines (title `<file name>:<start>[-<end>]`, a linked reference, the fenced text); with none, or on a binary or diff tab, it is the file (title the file name, the linked reference only; the link has no line, so it opens the file with no reveal). Exact title and data: [protocol → Context chip](protocol.md#context-chip).
+- **Target:** cc's active session only. The page looks it up through `GET api/sessions` on each session change cc reports, whenever the frame regains focus, and after a `SESSION_NOT_LIVE` refusal.
+- **Disabled, with the reason as the button's title and as the action's status:** outside cc; a cc without chip support (update cc); cc reports no path for the project; no active session; the lookup still running; the active session not running (cc's read-only ended pane included). A failed lookup is logged and leaves the action enabled: cc's own answer decides, and success names the session `project / worktree`.
+- **Feedback:** success shows `Added to <session label>`; a refusal shows an alert with a message per cc result code (`SESSION_NOT_LIVE`, `VIEW_ONLY`, `REQUEST_FAILED`, `HOST_ERROR`, `INVALID_ARGUMENT`; any other code is named). When cc does not answer within `SET_CHIP_TIMEOUT_MS` (`frontend/src/lib/limits.ts`) the alert says the chip may or may not have been added. One call runs at a time; the button reads "Adding…" meanwhile.
+- **Truncation:** a selection over `MAX_CHIP_SELECTION_CHARS` is cut at a line boundary and followed by a marker naming the lines kept.
+- **Unsaved buffer:** the data notes it (for a selection, that its line numbers refer to the buffer, not the file on disk).
 - **Lines:** the selection's first to last line; a selection ending at column 1 does not count that last line.
-- **Unavailable:** outside cc (no `window.ccBridge`) the button is disabled and the action only says "Open Code Editor inside cc to send comments"; likewise when cc reports no path for the project.
 - Session labels and the reference render as text only.
 
 ## Session link convention
