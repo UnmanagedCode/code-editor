@@ -20,7 +20,7 @@ An open link ([protocol → Open links](protocol.md#open-links-emitted)) in a se
 - **Where it opens** is cc's rule: in the dock when a plugin is docked beside the session, else in the full plugin view in the same tab (Back returns to the conversation); a middle-click opens a new tab. With another willing `file` handler installed, cc shows its **Open file with…** picker.
 - **The open root** stays open: a link into it opens or activates the tab without reloading; other tabs and unsaved buffers stay. Following the same link again re-reveals.
 - **Another root** goes through the root switch, so unsaved buffers ask Save all / Discard / Cancel first; Cancel drops the link.
-- **Declined:** a path in no cc project or worktree, the root itself, or any `.git` path. cc then shows its own toast (and copies the link's label); Code Editor is not opened. A file that does not exist opens as the not-found refusal.
+- **Declined:** a path in no cc project or worktree, the root itself, or any `.git` path. cc then shows its own toast (and copies the link's label); Code Editor is not opened. For a file that does not exist, nothing opens and the not-found refusal is shown.
 - **Unknown or invalid place** arriving in the page URL: `Project not found: …` or `Invalid file path: …` as a text notice; the open root is left alone.
 - **Legacy `#plugin/code-editor/?ccPath=…` links** (older transcripts and chips) open as before ([protocol → Legacy deep links](protocol.md#legacy-deep-links)):
   - the root is the project or worktree whose path is the longest prefix of the link's absolute path; a worktree nested under its project's tree wins over the project;

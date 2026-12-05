@@ -13,7 +13,7 @@ const isLine = (v) => v === null || (Number.isSafeInteger(v) && v >= 1);
 /**
  * The page route that opens cc's resolved `target` (a FileTarget), as `{route}`, or why Code Editor cannot open it, as
  * `{reason}`. The route names cc's place (`ccProject`/`ccWorktree`/`ccFile`), never the absolute path: cc's resolution is
- * authoritative. `col`/`endCol` are ignored; the file need not exist (a missing one opens as the editor's NOT_FOUND tab).
+ * authoritative. `col`/`endCol` are ignored; the file need not exist (for a missing one the page shows the NOT_FOUND refusal).
  */
 export function routeForTarget(target) {
   if (typeof target.project !== 'string' || target.project === '') return { reason: 'the file is in no cc project or worktree' };
