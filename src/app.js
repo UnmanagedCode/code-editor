@@ -6,8 +6,9 @@ import { serveDist } from './http/static.js';
 import * as defaultLimits from './limits.js';
 import { Refusal } from './refusals.js';
 import { mountRoutes } from './routes/index.js';
+import { mountOpenLinkRoute } from './routes/openLink.js';
 
-/** The app: headers → health → /api (guard, JSON gate, routes) → UI → 404 → errors. `limits` overrides defaults in tests. */
+/** The app: headers → health → /api (guard, JSON gate, routes) → cc's link handler → UI → 404 → errors. `limits` overrides defaults in tests. */
 export function createApp({ distDir, limits = {} }) {
   const effective = { ...defaultLimits, ...limits };
   const app = express();
@@ -23,6 +24,7 @@ export function createApp({ distDir, limits = {} }) {
   mountRoutes(api, effective);
   api.use(route(async () => { throw new Refusal('NOT_FOUND', 'no such API route'); }));
   app.use('/api', api);
+  mountOpenLinkRoute(app, effective);
 
   app.use(serveDist(distDir));
   // Terminal 404 and error handlers: Express's own pages would replace the CSP.

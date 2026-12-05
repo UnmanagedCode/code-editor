@@ -16,7 +16,7 @@ describe('route query string', () => {
   it('ccProject/ccWorktree become a pending cc request, not a route', () => {
     const p = parseSearch('?ccProject=app&ccWorktree=wt1&project=other');
     expect(p.route.project).toBeNull();
-    expect(p.cc).toEqual({ kind: 'place', project: 'app', worktree: 'wt1' });
+    expect(p.cc).toEqual({ kind: 'place', project: 'app', worktree: 'wt1', file: null, range: null });
   });
 
   it('build round-trips, omits empty parts, and never uses the hash', () => {
@@ -50,7 +50,7 @@ describe('useRoute', () => {
   it('consumes ccProject/ccWorktree on load: the URL is cleaned and the request is pending', () => {
     window.history.replaceState(null, '', '/?ccProject=app&ccWorktree=wt1');
     const { result } = renderHook(() => useRoute());
-    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: 'wt1' });
+    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: 'wt1', file: null, range: null });
     expect(window.location.search).toBe('');
     act(() => result.current.clearCc());
     expect(result.current.cc).toBeNull();
@@ -69,7 +69,7 @@ describe('useRoute', () => {
       window.history.replaceState(null, '', '/?ccProject=app');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: null });
+    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: null, file: null, range: null });
     expect(result.current.route).toEqual({ project: 'other', worktree: null, file: 'z.ts' });
     expect(window.location.search).toBe('?project=other&file=z.ts');
     act(() => {
@@ -78,6 +78,20 @@ describe('useRoute', () => {
     });
     expect(result.current.cc).toEqual({ kind: 'path', path: '/srv/a.ts', range: { start: 4, end: 9 }, invalid: false });
     expect(window.location.search).toBe('?project=other&file=z.ts');
+    act(() => {
+      window.history.replaceState(null, '', '/?ccProject=app&ccWorktree=w1&ccFile=src%2Fb.ts&ccLine=7');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: 'w1', file: 'src/b.ts', range: { start: 7, end: null } });
+    expect(window.location.search).toBe('?project=other&file=z.ts');
+  });
+
+  // Invariant: the open route's keys (ccFile with its lines) are stripped from the URL on load, like every cc key.
+  it('consumes ccProject/ccWorktree/ccFile/ccLine/ccEndLine on load', () => {
+    window.history.replaceState(null, '', '/?ccProject=app&ccWorktree=w1&ccFile=src%2Fa.ts&ccLine=2&ccEndLine=3');
+    const { result } = renderHook(() => useRoute());
+    expect(result.current.cc).toEqual({ kind: 'place', project: 'app', worktree: 'w1', file: 'src/a.ts', range: { start: 2, end: 3 } });
+    expect(window.location.search).toBe('');
   });
 
   // Invariant: every cc key is stripped from the URL on load, ccPath ones included.
@@ -135,7 +149,32 @@ describe('deep link keys (ccPath, ccLine, ccEndLine)', () => {
 
   // Invariant: the ⋮ menu-item form is unchanged.
   it('the menu-item form is a place request', () => {
-    expect(parseSearch('?ccProject=app&ccWorktree=w').cc).toEqual({ kind: 'place', project: 'app', worktree: 'w' });
+    expect(parseSearch('?ccProject=app&ccWorktree=w').cc).toEqual({ kind: 'place', project: 'app', worktree: 'w', file: null, range: null });
+  });
+});
+
+describe('open route keys (ccProject, ccWorktree, ccFile, ccLine, ccEndLine)', () => {
+  // Invariant: the open route names cc's place, the file under it and its range.
+  it('parses the place, file and range', () => {
+    expect(parseSearch('?ccProject=app&ccWorktree=w1&ccFile=src%2Fa+b.ts&ccLine=12&ccEndLine=18').cc)
+      .toEqual({ kind: 'place', project: 'app', worktree: 'w1', file: 'src/a b.ts', range: { start: 12, end: 18 } });
+    expect(parseSearch('?ccProject=app&ccFile=a.ts').cc).toEqual({ kind: 'place', project: 'app', worktree: null, file: 'a.ts', range: null });
+  });
+
+  // Invariant: without ccFile the place opens the root only: no file and no range, even when ccLine is given.
+  it('without ccFile there is no file and no range', () => {
+    expect(parseSearch('?ccProject=app&ccLine=3&ccEndLine=5').cc).toEqual({ kind: 'place', project: 'app', worktree: null, file: null, range: null });
+    expect(parseSearch('?ccProject=app&ccFile=&ccLine=3').cc).toEqual({ kind: 'place', project: 'app', worktree: null, file: null, range: null });
+  });
+
+  // Invariant: a legacy ccPath still wins over the open route's keys.
+  it('ccPath wins over ccProject/ccFile', () => {
+    expect(parseSearch('?ccProject=app&ccFile=a.ts&ccPath=/srv/b.ts&ccLine=2').cc).toEqual({ kind: 'path', path: '/srv/b.ts', range: { start: 2, end: null }, invalid: false });
+  });
+
+  // Invariant: ccFile alone (no project) is consumed but is no request.
+  it('ccFile without ccProject is consumed and is no request', () => {
+    expect(parseSearch('?project=x&ccFile=a.ts')).toEqual({ route: { project: null, worktree: null, file: null }, cc: null, consume: true });
   });
 });
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { OPEN_LINK_PATH } from '../src/routes/openLink.js';
 
 const root = path.join(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'conductor.plugin.json'), 'utf8'));
@@ -48,4 +49,9 @@ test('conventions: one conductor-scope entry, correctly shaped, whose fragment f
   for (const k of ['name', 'description']) assert.ok(typeof c[k] === 'string' && c[k].trim() === c[k] && c[k].length > 0, k);
   assert.match(c.file, /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$)).+\.md$/);
   assert.ok(fs.statSync(path.join(root, c.file)).isFile(), `${c.file} exists`);
+});
+
+test('handles: exactly one `file` entry, whose endpoint is the route the backend serves', () => {
+  // Invariant: the manifest points cc's file-link fan-out at the route the backend mounts.
+  assert.deepEqual(manifest.handles, [{ kind: 'file', endpoint: OPEN_LINK_PATH }]);
 });

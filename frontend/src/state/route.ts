@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LineRange } from '@/lib/ccLink';
-import { MAX_LINK_LINE } from '@/lib/limits';
+import type { LineRange } from '../lib/ccLink';
+import { MAX_LINK_LINE } from '../lib/limits';
 
 /** The UI route, kept in the query string (never the hash: cc's history contract reserves it, and a query survives reload). */
 export type Route = { project: string | null; worktree: string | null; file: string | null };
 /**
  * A request cc put in the query: untrusted text, resolved against api/roots before it changes the route.
- * - `place`: a ⋮ menu item's `ccProject`/`ccWorktree`.
- * - `path`: a deep link's `ccPath` (an absolute path on the project's System) with an optional `ccLine`/`ccEndLine` range;
- *   `invalid` when the path is not a clean absolute file path.
+ * - `place`: `ccProject`/`ccWorktree`, from a ⋮ menu item (`file` null) or an open link cc resolved (`ccFile`, the path
+ *   under that root, with an optional `ccLine`/`ccEndLine` range; `range` is null without a file).
+ * - `path`: a legacy deep link's `ccPath` (an absolute path on the project's System) with an optional `ccLine`/`ccEndLine`
+ *   range; `invalid` when the path is not a clean absolute file path.
  */
 export type CcRequest =
-  | { kind: 'place'; project: string; worktree: string | null }
+  | { kind: 'place'; project: string; worktree: string | null; file: string | null; range: LineRange | null }
   | { kind: 'path'; path: string; range: LineRange | null; invalid: boolean };
 
 export const EMPTY_ROUTE: Route = { project: null, worktree: null, file: null };
 
 /** Every query key cc may add; each is removed from the URL once read. */
-export const CC_KEYS = ['ccProject', 'ccWorktree', 'ccPath', 'ccLine', 'ccEndLine'] as const;
+export const CC_KEYS = ['ccProject', 'ccWorktree', 'ccFile', 'ccPath', 'ccLine', 'ccEndLine'] as const;
 
 const nonEmpty = (v: string | null): string | null => (v ? v : null);
 const DIGITS = /^[0-9]+$/;
@@ -48,7 +49,9 @@ export function parseSearch(search: string): { route: Route; cc: CcRequest | nul
     cc = { kind: 'path', path, range: parseLineRange(p.get('ccLine'), p.get('ccEndLine')), invalid: !isCleanAbsPath(path) };
   } else {
     const ccProject = nonEmpty(p.get('ccProject'));
-    if (ccProject) cc = { kind: 'place', project: ccProject, worktree: nonEmpty(p.get('ccWorktree')) };
+    const file = nonEmpty(p.get('ccFile'));
+    const range = file ? parseLineRange(p.get('ccLine'), p.get('ccEndLine')) : null;
+    if (ccProject) cc = { kind: 'place', project: ccProject, worktree: nonEmpty(p.get('ccWorktree')), file, range };
   }
   const route: Route = consume
     ? { ...EMPTY_ROUTE }

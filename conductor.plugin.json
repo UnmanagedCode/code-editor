@@ -9,7 +9,8 @@
     { "label": "Edit files", "scope": "project", "path": "/" },
     { "label": "Edit files", "scope": "worktree", "path": "/" }
   ],
+  "handles": [{ "kind": "file", "endpoint": "/cc/open-link" }],
   "conventions": [
-    { "slug": "code-links", "name": "Code Editor links", "description": "Cite code locations to the user as links that open Code Editor at the lines", "scope": "conductor", "file": "conventions/code-links.md" }
+    { "slug": "code-links", "name": "Code Editor links", "description": "Cite code locations to the user as links that open the file at the lines", "scope": "conductor", "file": "conventions/code-links.md" }
   ]
 }

@@ -14,21 +14,26 @@
 
 ## Opening a file from a session link
 
-A link of the form in [protocol → Deep links](protocol.md#deep-links) in a session's reply opens Code Editor on that file, scrolled to the line or range, with the lines highlighted until the next edit or reveal.
+An open link ([protocol → Open links](protocol.md#open-links-emitted)) in a session's reply opens Code Editor on that file, scrolled to the line or range, with the lines highlighted until the next edit or reveal. Code Editor is cc's `file` link handler ([protocol → File handler](protocol.md#file-handler-handles)).
 
-- **Where it opens** is cc's rule: in the dock when a plugin is docked beside the session, else in the full plugin view in the same tab (Back returns to the conversation); a middle-click opens a new tab.
-- **Which root:** the project or worktree whose path is the longest prefix of the link's absolute path, across every cc project and worktree. A worktree nested under its project's tree wins over the project, so a conductor's link into a worker's worktree opens in that worktree. Two roots with the identical path (projects on different Systems) resolve to cc's active session's place; otherwise the link does not resolve.
+- **Which root:** cc resolves the link to a project and worktree, and Code Editor opens exactly that place (never re-derived from the absolute path). An absolute path resolves to the deepest local project or worktree containing it (cc's rule), so a conductor's link into a worker's worktree opens in that worktree. A project on a remote System works through the explicit `project`/`worktree`/relative `path` form.
+- **Where it opens** is cc's rule: in the dock when a plugin is docked beside the session, else in the full plugin view in the same tab (Back returns to the conversation); a middle-click opens a new tab. With another willing `file` handler installed, cc shows its **Open file with…** picker.
 - **The open root** stays open: a link into it opens or activates the tab without reloading; other tabs and unsaved buffers stay. Following the same link again re-reveals.
 - **Another root** goes through the root switch, so unsaved buffers ask Save all / Discard / Cancel first; Cancel drops the link.
-- **No root contains the path** (or the path is not a clean absolute path): a text notice `No project contains <path>`; the open root is left alone. A file that does not exist shows the not-found refusal.
-- **Standalone** (outside cc), a pasted `…/?ccPath=…&ccLine=…` URL opens and highlights the same way.
+- **Declined:** a path in no cc project or worktree, the root itself, or any `.git` path. cc then shows its own toast (and copies the link's label); Code Editor is not opened. A file that does not exist opens as the not-found refusal.
+- **Unknown or invalid place** arriving in the page URL: `Project not found: …` or `Invalid file path: …` as a text notice; the open root is left alone.
+- **Legacy `#plugin/code-editor/?ccPath=…` links** (older transcripts and chips) open as before ([protocol → Legacy deep links](protocol.md#legacy-deep-links)):
+  - the root is the project or worktree whose path is the longest prefix of the link's absolute path; a worktree nested under its project's tree wins over the project;
+  - two roots with the identical path (projects on different Systems) resolve to cc's active session's place; otherwise the link does not resolve;
+  - no root contains the path (or it is not a clean absolute path): a text notice `No project contains <path>`.
+- **Standalone** (outside cc), a pasted `…/?ccProject=…&ccFile=…&ccLine=…` or `…/?ccPath=…&ccLine=…` URL opens and highlights the same way.
 
 ## Add to prompt (context chip)
 
 Put the selection, or the whole file, on cc's active session as a context chip. The human then types their comment in cc's composer, and the composer's Send carries the chip. A new chip replaces the session's old one without asking.
 
 - **Entry points, all labelled "Add to prompt":** the editor's context-menu action (keybinding Ctrl/Cmd+K Ctrl/Cmd+M), and a tab-bar button (icon only below the `sm` breakpoint) shown whenever a tab is active, of any kind, with or without a selection.
-- **Selection vs whole file:** with a selection the chip is the selected lines (title `<file name>:<start>[-<end>]`, a linked reference, the fenced text); with none, or on a binary or diff tab, it is the file (title the file name, the linked reference only; the link has no line, so it opens the file with no reveal). Exact title and data: [protocol → Context chip](protocol.md#context-chip).
+- **Selection vs whole file:** with a selection the chip is the selected lines (title `<file name>:<start>[-<end>]`, a linked reference, the fenced text); with none, or on a binary or diff tab, it is the file (title the file name, the linked reference only; the link has no line, so it opens the file with no reveal). The link is an `#open/file/` link naming the tab's project, worktree and path. Exact title and data: [protocol → Context chip](protocol.md#context-chip).
 - **Target:** cc's active session only. The page looks it up through `GET api/sessions` on each session change cc reports, whenever the frame regains focus, and after a `SESSION_NOT_LIVE` refusal.
 - **Disabled, with the reason as the button's title and as the action's status:** outside cc; a cc without chip support (update cc); cc reports no path for the project; no active session; the lookup still running; the active session not running (cc's read-only ended pane included). A failed lookup is logged and leaves the action enabled: cc's own answer decides, and success names the session `project / worktree`.
 - **Feedback:** success shows `Added to <session label>`; a refusal shows an alert with a message per cc result code (`SESSION_NOT_LIVE`, `VIEW_ONLY`, `REQUEST_FAILED`, `HOST_ERROR`, `INVALID_ARGUMENT`; any other code is named). When cc does not answer within `SET_CHIP_TIMEOUT_MS` (`frontend/src/lib/limits.ts`) the alert says the chip may or may not have been added. One call runs at a time; the button reads "Adding…" meanwhile.
@@ -42,8 +47,11 @@ Put the selection, or the whole file, on cc's active session as a context chip. 
 The plugin teaches the conductor to write these links: `conductor.plugin.json` contributes the conductor convention **Code Editor links** (`code-editor/code-links`, text in `conventions/code-links.md`).
 
 - **On by default** while the plugin is enabled; switch it off under **Settings → Conventions → Conductor**. Disabling the plugin drops it.
-- **Needs a cc whose transcript links open `#plugin/code-editor/?…` deep links** (cc's `viewLinkHash`). On an older cc, switch the convention off under Settings → Conventions → Conductor, or the conductor writes dead links.
+- **Needs a cc with `#open` link support** (cc's `ccLinkIntent` and manifest `handles`); an older cc marks the whole plugin `invalid` ([protocol](protocol.md)).
 - **Takes effect** on the next conductor spawn or context refresh.
-- **Two parts:** a one-sentence instruction with the link template, composed into the conductor's system prompt; the details (encoding, which path, ranges, link text, unmatched paths) as the skill `cc-conductor-code-editor:code-links`.
+- **Two parts:** a one-sentence instruction with the link template, composed into the conductor's system prompt; the details (encoding, which path, the remote-System form, ranges, link text, paths outside projects) as the skill `cc-conductor-code-editor:code-links`.
+- **Template:** `http://cc.internal/#open/file/?path=<absolute path>&line=<n>&endLine=<m>`, dropping `&endLine=<m>` for a single line.
+- **Remote System:** for a project whose `list_projects` block names a `system`, `http://cc.internal/#open/file/?project=<project>&worktree=<worktree>&path=<relative path>&line=<n>`, dropping `&worktree=<worktree>` for the main checkout (an absolute path resolves only against cc's local projects).
+- **Paths outside cc's projects** are written as plain code: Code Editor declines them.
 - **Conductor only:** no project or workspace convention, so workers are not told to write links.
-- The link format is specified in [protocol → Deep links](protocol.md#deep-links). The convention's skill restates its encoding for the model; `frontend/src/lib/codeLinksConvention.test.ts` keeps the two in step with `encodeCcPath`.
+- The link format is specified in [protocol → Open links](protocol.md#open-links-emitted). The convention's skill restates its encoding for the model; `frontend/src/lib/codeLinksConvention.test.ts` keeps the two in step with `encodeLinkParam`, and `tests/convention.cc.test.ts` parses every taught template under cc.

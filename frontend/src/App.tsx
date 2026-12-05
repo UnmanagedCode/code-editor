@@ -3,6 +3,8 @@ import { RootBrowser, RootPicker, rootLabel, type RootChoice } from '@/component
 import { SwitchRootDialog } from '@/components/SwitchRootDialog';
 import { Workspace, type RevealRequest, type WorkspaceHandle } from '@/components/Workspace';
 import { activeSession } from '@/lib/ccBridge';
+import type { LineRange } from '@/lib/ccLink';
+import { relPathError } from '@/lib/paths';
 import { placeForPath } from '@/lib/placeFor';
 import { resolveCcRequest, useRoots } from '@/state/roots';
 import { useRoute } from '@/state/route';
@@ -25,26 +27,29 @@ export function App() {
   // The open file of the committed root, so Cancel can put the whole route back (the URL already names the new root).
   const committedFile = useRef<string | null>(route.file);
 
-  // A cc request (untrusted text) changes the route only when api/roots lists its place: a ⋮ menu item's project/worktree,
-  // or the root containing a deep link's absolute path. An unresolved one leaves the open root alone.
+  // A cc request (untrusted text) changes the route only when api/roots lists its place: a ⋮ menu item's or an open link's
+  // project/worktree, or the root containing a legacy deep link's absolute path. An unresolved one leaves the open root alone.
   useEffect(() => {
     if (!cc || loading) return;
+    /** Opens `file` in `root` and reveals `range`, through the root switch when `root` is not the open one. */
+    const openAt = (root: RootChoice, file: string, range: LineRange | null) => {
+      setCcError(null);
+      setReveal({ root, file, range, seq: ++revealSeq.current });
+      setRoute({ ...root, file });
+    };
     if (cc.kind === 'place') {
       if (projects) {
         const resolved = resolveCcRequest(projects, cc);
-        if (resolved) { setCcError(null); setRoute({ project: resolved.project, worktree: resolved.worktree, file: null }); }
-        else setCcError(`Project not found: ${cc.project}${cc.worktree ? ` / ${cc.worktree}` : ''}`);
+        if (!resolved) setCcError(`Project not found: ${cc.project}${cc.worktree ? ` / ${cc.worktree}` : ''}`);
+        else if (cc.file === null) { setCcError(null); setRoute({ project: resolved.project, worktree: resolved.worktree, file: null }); }
+        else if (relPathError(cc.file)) setCcError(`Invalid file path: ${cc.file}`);
+        else openAt(resolved, cc.file, cc.range);
       }
     } else {
       const place = projects && !cc.invalid ? placeForPath(cc.path, projects, activeSession()) : null;
       if (!projects) setCcError(`Could not open ${cc.path}: the project list did not load`);
       else if (!place) setCcError(`No project contains ${cc.path}`);
-      else {
-        setCcError(null);
-        const root = { project: place.project, worktree: place.worktree };
-        setReveal({ root, file: place.file, range: cc.range, seq: ++revealSeq.current });
-        setRoute({ ...root, file: place.file });
-      }
+      else openAt({ project: place.project, worktree: place.worktree }, place.file, cc.range);
     }
     clearCc();
   }, [cc, projects, loading, setRoute, clearCc]);

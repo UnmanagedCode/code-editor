@@ -12,9 +12,9 @@ const project = (name: string, path: string | null, worktrees: { name: string; p
 const PROJECTS = [project('app', '/srv/app', [{ name: 'w1', path: '/srv/app/.worktrees/w1' }]), project('other', '/srv/other')];
 const FILES = { 'src/a.ts': Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'), 'b.txt': 'beta' };
 
-function start(search: string) {
+function start(search: string, projects = PROJECTS) {
   window.history.replaceState(null, '', `/${search}`);
-  const backend = installBackend({ files: FILES, projects: PROJECTS });
+  const backend = installBackend({ files: FILES, projects });
   return { backend, ...renderWithHost(<App />) };
 }
 /** cc's `navigate` as the page sees it: the frame URL replaced, then a popstate. */
@@ -129,5 +129,62 @@ describe('deep links (ccPath / ccLine / ccEndLine)', () => {
     expect((await rootButton()).textContent).toContain('other');
     expect(window.location.search).toBe('?project=other');
     expect(ctx.backend.calls.read).toEqual([]);
+  });
+});
+
+describe('open route (ccProject / ccWorktree / ccFile)', () => {
+  // Invariant: the route of an open link opens the named root and file at the range, leaving only the plain route in the URL.
+  it('on load, opens the named root and file at the range', async () => {
+    const ctx = start('?ccProject=app&ccWorktree=w1&ccFile=src%2Fa.ts&ccLine=12&ccEndLine=18');
+    await waitFor(() => expect(revealsOf(ctx, 'src/a.ts')).toEqual([{ start: 12, end: 18 }]));
+    expect((await rootButton()).textContent).toContain('app / w1');
+    expect(window.location.search).toBe('?project=app&worktree=w1&file=src%2Fa.ts');
+  });
+
+  // Invariant: cc's resolved place is authoritative: of two roots with one path, the named one opens, with no active session.
+  it('a worktree whose path ties with another root opens the named one', async () => {
+    const tied = [project('app', '/srv/app', [{ name: 'w1', path: '/srv/tied' }, { name: 'w2', path: '/srv/tied' }])];
+    const ctx = start('?ccProject=app&ccWorktree=w2&ccFile=src%2Fa.ts&ccLine=2', tied);
+    await waitFor(() => expect(revealsOf(ctx, 'src/a.ts')).toEqual([{ start: 2, end: null }]));
+    expect((await rootButton()).textContent).toContain('app / w2');
+    expect(window.location.search).toBe('?project=app&worktree=w2&file=src%2Fa.ts');
+  });
+
+  // Invariant: an open route into the open root opens and reveals the file without remounting the workspace.
+  it('a popstate route to another file of the open root reveals it without a remount', async () => {
+    const ctx = start('?project=app&file=b.txt');
+    await waitFor(() => expect(ctx.fake.liveMounts()).toHaveLength(1));
+    act(() => ctx.fake.modelFor('b.txt').type('edited'));
+    navigate('?ccProject=app&ccFile=src%2Fa.ts&ccLine=5&ccEndLine=7');
+    await waitFor(() => expect(revealsOf(ctx, 'src/a.ts')).toEqual([{ start: 5, end: 7 }]));
+    expect(tabNames()).toEqual([expect.stringContaining('b.txt'), expect.stringContaining('a.ts')]);
+    expect(ctx.fake.modelFor('b.txt').disposed).toBe(false);
+    expect(ctx.fake.modelFor('b.txt').getValue()).toBe('edited');
+    expect(window.location.search).toBe('?project=app&file=src%2Fa.ts');
+  });
+
+  // Invariant: an unknown project is a text notice; the open root and its tabs stay.
+  it('an unknown project is a notice and leaves the open root alone', async () => {
+    const ctx = start('?project=app&file=b.txt');
+    await waitFor(() => expect(ctx.fake.liveMounts()).toHaveLength(1));
+    navigate('?ccProject=nope&ccFile=src%2Fa.ts&ccLine=1');
+    expect((await screen.findByRole('alert')).textContent).toBe('Project not found: nope');
+    expect(window.location.search).toBe('?project=app&file=b.txt');
+    expect((await rootButton()).textContent).toContain('app');
+    expect(ctx.backend.calls.read).toEqual(['b.txt']);
+  });
+
+  // Invariant: a ccFile the backend would refuse (a climb or a .git segment) is a text-only notice; the open root is untouched and nothing is read.
+  it('an invalid ccFile is a notice and leaves the open root alone', async () => {
+    const ctx = start('?project=app&file=b.txt');
+    await waitFor(() => expect(ctx.fake.liveMounts()).toHaveLength(1));
+    navigate('?ccProject=other&ccFile=..%2Fx');
+    expect((await screen.findByRole('alert')).textContent).toBe('Invalid file path: ../x');
+    navigate('?ccProject=app&ccFile=.git%2Fconfig');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Invalid file path: .git/config'));
+    expect(window.location.search).toBe('?project=app&file=b.txt');
+    expect((await rootButton()).textContent).toContain('app');
+    expect(tabNames()).toEqual([expect.stringContaining('b.txt')]);
+    expect(ctx.backend.calls.read).toEqual(['b.txt']);
   });
 });
