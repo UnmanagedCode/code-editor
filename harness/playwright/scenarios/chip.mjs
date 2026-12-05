@@ -18,7 +18,7 @@ export default async function ({ page, url, app, world, shot, check }) {
   let got = await chips();
   const abs = world.trees.wt.replace(/_/g, '\\_');
   check(got.length === 1 && got[0].sessionId === SESSION.sessionId && got[0].title === 'wt.ts', 'a whole-file chip went to the active session, titled by the file name');
-  check(got[0].data.startsWith(`[${abs}/src/wt.ts](http://cc.internal/#plugin/code-editor/?ccPath=`) && !got[0].data.includes('ccLine'), 'its data links to the file with no line');
+  check(got[0].data.startsWith(`[${abs}/src/wt.ts](http://cc.internal/#open/file/?project=app&worktree=wt1&path=src/wt.ts) `), 'its data links to the file in its checkout, with no line');
   await shot('whole-file');
 
   await editor(app).click();

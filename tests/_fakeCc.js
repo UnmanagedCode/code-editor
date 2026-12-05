@@ -180,7 +180,7 @@ export async function fakeCc({ projects = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ce-fakecc-'));
   const state = {
     projects, home, execCalls: [], violations: [], disconnects: [], execHook: null, instances: [], instancesHook: null,
-    down: new Set(), children: new Set(), pathDirs: new Map(), projectsRequests: 0, waiters: [],
+    down: new Set(), children: new Set(), pathDirs: new Map(), projectsRequests: 0, requests: 0, waiters: [],
   };
   const sockets = new Set();
   const send = (res, body, status = 200) => {
@@ -189,6 +189,7 @@ export async function fakeCc({ projects = {} } = {}) {
     res.end(JSON.stringify(body));
   };
   const server = http.createServer((req, res) => {
+    state.requests++; // every request, of any method and path
     const url = new URL(req.url, 'http://x');
     if (req.method === 'POST' && url.pathname === '/api/exec') {
       const chunks = [];

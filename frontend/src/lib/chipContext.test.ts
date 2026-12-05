@@ -9,14 +9,15 @@ const selectionArgs = (over: Partial<Args> = {}): Args => ({
   selection: 'const x = cache.get(k);', lang: 'typescript', dirty: false, ...over,
 });
 const fileArgs = (over: Partial<Args> = {}): Args => ({ ...selectionArgs({ range: null, selection: undefined }), ...over });
-const LINK = 'http://cc.internal/#plugin/code-editor/?ccPath=/srv/app/src/app.ts';
+const LINK = 'http://cc.internal/#open/file/?project=app&worktree=w1&path=src/app.ts';
 
-/** The deep link inside the data's first line, decoded the way the editor reads it after cc opens it. */
+/** The open link inside the data's first line, decoded the way cc reads its query. */
 const linkOf = (data: string) => {
-  const m = /\]\((http:\/\/cc\.internal\/#plugin\/code-editor\/[^)\s]*)\)/.exec(data.split('\n')[0]);
+  const m = /\]\((http:\/\/cc\.internal\/#open\/file\/\?[^)\s]*)\)/.exec(data.split('\n')[0]);
   if (!m) throw new Error('no link');
-  const frame = new URL(`/plugins/code-editor/${new URL(m[1]).hash.slice('#plugin/code-editor/'.length)}`, 'http://h/');
-  return parseSearch(frame.search).cc;
+  const q = new URLSearchParams(new URL(m[1]).hash.slice('#open/file/?'.length));
+  const num = (v: string | null) => (v === null ? null : Number(v));
+  return { project: q.get('project'), worktree: q.get('worktree'), path: q.get('path'), line: num(q.get('line')), endLine: num(q.get('endLine')) };
 };
 const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
@@ -25,11 +26,11 @@ describe('buildChip', () => {
   it('builds the exact selection chip', () => {
     expect(buildChip(selectionArgs())).toEqual({
       title: 'app.ts:12-18',
-      data: [`[/srv/app/src/app.ts:12-18](${LINK}&ccLine=12&ccEndLine=18) (project app, worktree w1)`, '', '```typescript', 'const x = cache.get(k);', '```'].join('\n'),
+      data: [`[/srv/app/src/app.ts:12-18](${LINK}&line=12&endLine=18) (project app, worktree w1)`, '', '```typescript', 'const x = cache.get(k);', '```'].join('\n'),
     });
   });
 
-  // Invariant: a whole-file chip's data is exactly the linked reference with place: its link has no ccLine, and there is no fence or file content.
+  // Invariant: a whole-file chip's data is exactly the linked reference with place: its link has no line, and there is no fence or file content.
   it('builds the exact whole-file chip', () => {
     const chip = buildChip(fileArgs());
     expect(chip.title).toBe('app.ts');
@@ -42,14 +43,15 @@ describe('buildChip', () => {
     expect(chipTitle('src/app.ts', { start: 3, end: 5 })).toBe('app.ts:3-5');
     expect(chipTitle('src/app.ts', null)).toBe('app.ts');
     expect(buildChip(selectionArgs({ worktree: null, range: { start: 3, end: null } })).data.split('\n')[0])
-      .toBe(`[/srv/app/src/app.ts:3](${LINK}&ccLine=3) (project app)`);
+      .toBe('[/srv/app/src/app.ts:3](http://cc.internal/#open/file/?project=app&path=src/app.ts&line=3) (project app)');
   });
 
-  // Invariant: the link opens the selection's own path and lines (or the path with no range for a whole file), whatever characters the path holds.
-  it('the link round-trips to the path and lines', () => {
-    const abs = '/srv/my app/[x]*_#+%&=(1)/café.ts';
-    expect(linkOf(buildChip(selectionArgs({ abs })).data)).toEqual({ kind: 'path', path: abs, range: { start: 12, end: 18 }, invalid: false });
-    expect(linkOf(buildChip(fileArgs({ abs })).data)).toEqual({ kind: 'path', path: abs, range: null, invalid: false });
+  // Invariant: the link names the chip's own project, worktree, path and lines (or no line for a whole file), whatever characters they hold.
+  it('the link round-trips to the place and lines', () => {
+    const place = { project: 'my app&x=1', worktree: 'w#1+ é', path: 'my app/[x]*_#+%&=(1)/café.ts' };
+    expect(linkOf(buildChip(selectionArgs(place)).data)).toEqual({ ...place, line: 12, endLine: 18 });
+    expect(linkOf(buildChip(fileArgs(place)).data)).toEqual({ ...place, line: null, endLine: null });
+    expect(linkOf(buildChip(fileArgs({ worktree: null })).data)).toEqual({ project: 'app', worktree: null, path: 'src/app.ts', line: null, endLine: null });
   });
 
   // Invariant: markdown punctuation in the label is escaped and control characters are percent-encoded.

@@ -85,14 +85,14 @@ export function chipTitle(path: string, range: LineRange | null): string {
 export function buildChip(i: ChipInput): ChipContent {
   const place = `(project ${escapeInline(i.project)}${i.worktree ? `, worktree ${escapeInline(i.worktree)}` : ''})`;
   const title = chipTitle(i.path, i.range);
-  if (!i.range) return { title, data: `[${escapeInline(i.abs)}](${ccLink(i.abs, null)}) ${place}${i.dirty ? FILE_DIRTY_NOTE : ''}` };
+  if (!i.range) return { title, data: `[${escapeInline(i.abs)}](${ccLink(i, null)}) ${place}${i.dirty ? FILE_DIRTY_NOTE : ''}` };
   const label = escapeInline(`${i.abs}:${i.range.start}${i.range.end !== null ? `-${i.range.end}` : ''}`);
   const { text, marker } = truncateSelection(i.selection ?? '', i.range);
   const fence = fenceFor(text);
   return {
     title,
     data: [
-      `[${label}](${ccLink(i.abs, i.range)}) ${place}${i.dirty ? DIRTY_NOTE : ''}`,
+      `[${label}](${ccLink(i, i.range)}) ${place}${i.dirty ? DIRTY_NOTE : ''}`,
       '',
       `${fence}${i.lang}`,
       text,
