@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "pluginApi": 1,
   "backend": { "start": "node server.js", "healthPath": "/api/health" },
-  "frontend": { "path": "/", "navLabel": "Code Editor", "keepAlive": true },
+  "frontend": { "path": "/", "navLabel": "Editor", "category": "Project", "icon": "code-xml", "keepAlive": true },
   "menuItems": [
     { "label": "Edit files", "scope": "project", "path": "/" },
     { "label": "Edit files", "scope": "worktree", "path": "/" }
