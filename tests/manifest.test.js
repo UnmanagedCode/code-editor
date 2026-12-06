@@ -7,9 +7,9 @@ import { OPEN_LINK_PATH } from '../src/routes/openLink.js';
 const root = path.join(import.meta.dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'conductor.plugin.json'), 'utf8'));
 
-test('the product name is "Code Editor" in the manifest name, nav label and page title', () => {
+test('the product name is "Code Editor" in the manifest name and page title; the Apps-menu nav label is the bare "Editor"', () => {
   assert.equal(manifest.name, 'Code Editor');
-  assert.equal(manifest.frontend.navLabel, 'Code Editor');
+  assert.equal(manifest.frontend.navLabel, 'Editor');
   const html = fs.readFileSync(path.join(root, 'frontend/index.html'), 'utf8');
   assert.equal(/<title>([^<]*)<\/title>/.exec(html)?.[1], 'Code Editor');
 });
@@ -22,7 +22,7 @@ test('identity and backend contract: id, pluginApi, start command and the health
 });
 
 test('frontend keys stay within cc’s allowed set, and the page is kept alive so unsaved buffers survive leaving the view', () => {
-  const allowed = new Set(['path', 'navLabel', 'keepAlive', 'icon']);
+  const allowed = new Set(['path', 'navLabel', 'category', 'keepAlive', 'icon']);
   assert.deepEqual(Object.keys(manifest.frontend).filter((k) => !allowed.has(k)), []);
   assert.equal(manifest.frontend.keepAlive, true);
   assert.ok(manifest.frontend.path.startsWith('/'));

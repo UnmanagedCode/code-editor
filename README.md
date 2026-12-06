@@ -42,5 +42,4 @@ All file I/O is `POST $CONDUCTOR_URL/api/exec` running one POSIX `sh` helper (`s
 - Changes on disk are detected only at save, not live.
 - Unsaved buffers are lost if cc evicts the page (plugin restart/update/disable).
 - iOS Safari editing is limited; the phone layout is verified in Chromium mobile emulation. Windows is untested.
-- No plugin icon: cc has no editor icon.
 - The remote path is covered by the fake cc's provider emulation only.

@@ -47,7 +47,7 @@ describe('cc’s link fan-out against the real endpoint', () => {
   it('a project target: code-editor is the willing handler', async () => {
     const warn = vi.spyOn(console, 'warn');
     const r = await queryHandlers({ verb: 'open', kind: 'file', target: target({ worktree: 'w1', line: 3 }) }, deps);
-    expect(r).toEqual({ asked: 1, handlers: [{ id: 'code-editor', name: 'Code Editor', navLabel: 'Code Editor', icon: null }] });
+    expect(r).toEqual({ asked: 1, handlers: [{ id: 'code-editor', name: 'Code Editor', navLabel: 'Editor', icon: null }] });
     expect(warn).not.toHaveBeenCalled();
   });
 
