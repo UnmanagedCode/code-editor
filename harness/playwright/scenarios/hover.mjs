@@ -22,11 +22,12 @@ export default async function ({ page, url, app, world, shot, check }) {
   await waitTokens(app);
 
   const hover = app.locator('.monaco-hover').filter({ hasText: 'bold words' });
-  const symbol = app.locator('.view-line span', { hasText: /^documented$/ }).first();
+  // Monaco merges the identifier with its neighbours into one token span, so the hover aims a few characters into it.
+  const symbol = app.locator('.view-line > span > span', { hasText: 'documented' }).first();
   // The TypeScript worker may still be starting on the first hover.
   for (let attempt = 0; attempt < 20 && !(await hover.isVisible()); attempt++) {
     await page.mouse.move(0, 0);
-    await symbol.hover();
+    await symbol.hover({ position: { x: 40, y: 8 } });
     await page.waitForTimeout(500);
   }
   await hover.waitFor();
