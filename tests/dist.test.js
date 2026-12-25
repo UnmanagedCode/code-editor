@@ -39,3 +39,11 @@ test('built CSS has no absolute URL, built JS no CDN reference', { skip }, () =>
     if (f.endsWith('.js')) assert.doesNotMatch(text, /cdn\.jsdelivr|unpkg\.com/, path.basename(f));
   }
 });
+
+test('the only DOMPurify in the built JS, workers included, is the installed npm package, not monaco’s vendored copy', { skip }, () => {
+  const installed = JSON.parse(fs.readFileSync(path.join(dist, '../../node_modules/dompurify/package.json'), 'utf8')).version;
+  // DOMPurify's own initialiser; minification drops its license banner.
+  const marker = /\.version=[`'"](\d+\.\d+\.\d+)[`'"],[\w$]+\.removed=\[\]/g;
+  const versions = walk(dist).filter((f) => f.endsWith('.js')).flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(marker)].map((m) => m[1]));
+  assert.deepEqual([...new Set(versions)], [installed]);
+});
